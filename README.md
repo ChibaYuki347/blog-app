@@ -218,27 +218,32 @@ PUBLIC_GISCUS_CATEGORY_ID
 
 ## 独自ドメイン設定
 
-### ⚠️ 現状ブロッカー
+### ⚠️ 現状ブロッカーと暫定 URL
 
 `chiba-yuki.com` は Azure DNS のネームサーバに委任済みだが**ゾーンが応答しない**（lame delegation）。
 ゾーンを作り直すまで `blog.chiba-yuki.com` は名前解決できない。詳細は [`docs/design.md`](docs/design.md) の 7 章。
 
-`public/CNAME` が存在するため、デプロイすると GitHub Pages はカスタムドメインを
-`blog.chiba-yuki.com` に設定する。**DNS が復旧するまでサイトには到達できない**（暫定 URL も
-カスタムドメインへリダイレクトされる）。DNS を直すのが本筋。
+現在の配信先は暫定 URL **`https://chibayuki347.github.io/blog-app/`**。
+Pages は Actions デプロイ（`build_type: workflow`）で運用しており、`public/CNAME` は
+成果物として配信されるだけで**リポジトリのカスタムドメイン設定を自動では変更しない**（API 上 `cname: null`）。
+したがってカスタムドメインへのリダイレクトは起きず、暫定 URL でサイトに到達できる。
 
-暫定 URL `https://chibayuki347.github.io/blog-app/` で表示確認したい場合は、
-`public/CNAME` を一時的に退避したうえで `astro.config.mjs` に
-`base: '/blog-app'` を足す必要がある（**この変更はコミットしないこと**）。
+ただし `site` が `https://blog.chiba-yuki.com` で `base` を持たないため、暫定 URL では
+CSS と内部リンクが `/_astro/…` `/posts/…` のようにドメイン直下を指す。
+**スタイルが当たらず、内部リンクは 404 になる。** これは想定どおりで、独自ドメインが有効になれば解消する。
 
-### 手順
+暫定 URL で見た目まで確認したい場合のみ、`astro.config.mjs` に `base: '/blog-app'` を
+一時的に足してビルドする（**この変更はコミットしないこと**）。
 
-1. **DNS**（`chiba-yuki.com` のゾーン）
+### DNS 復旧後の手順
+
+1. **DNS**（`chiba-yuki.com` のゾーンを作成し直す）
    ```
    blog   CNAME   chibayuki347.github.io.
    ```
-2. **`public/CNAME`** に `blog.chiba-yuki.com`（`public/` に置かないとビルドで消える）— 設定済み
-3. Pages 設定でカスタムドメインを登録し、**Enforce HTTPS** を有効化
+2. Settings → Pages で **カスタムドメインに `blog.chiba-yuki.com` を設定**
+   （`public/CNAME` は既に成果物として配信されている）
+3. 証明書が発行されたら **Enforce HTTPS** を有効化
 4. アカウント設定で**ドメイン検証**（Verified domain）を行い、乗っ取りを防ぐ
 5. `astro.config.mjs` の `site` は `https://blog.chiba-yuki.com`（`base` は不要）— 設定済み
 
@@ -309,6 +314,9 @@ path (`posts/<slug>/index.<lang>.md`) so a translation pair can never disagree w
 **Comments** use giscus against `blog-content`'s Discussions with `specific` mapping keyed by
 `translationKey`, so the Japanese and English versions of an article share one thread.
 
-**Remaining manual steps**: fix the `chiba-yuki.com` DNS zone, install the
-[giscus app](https://github.com/apps/giscus) on `blog-content`, and create the GitHub App that
-lets `blog-content` dispatch to this repo. None of these break the build while outstanding.
+**Remaining manual steps**: fix the `chiba-yuki.com` DNS zone and set the custom domain in the
+Pages settings, install the [giscus app](https://github.com/apps/giscus) on `blog-content`, and
+create the GitHub App that lets `blog-content` dispatch to this repo. None of these break the
+build while outstanding. Until the domain is live the site is served at
+`https://chibayuki347.github.io/blog-app/`, where it is reachable but unstyled — `site` has no
+`base`, so asset and link paths resolve at the domain root.
