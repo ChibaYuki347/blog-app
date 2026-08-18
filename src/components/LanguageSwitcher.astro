@@ -1,0 +1,43 @@
+---
+import { localeNames, locales, type Locale } from '../i18n/locales';
+import { localizePath, useTranslations } from '../i18n/utils';
+
+interface Props {
+  locale: Locale;
+  /**
+   * Locale -> URL for the *same* page. Locales missing from this map have no
+   * equivalent page, and are linked to their home page instead.
+   */
+  translations?: Partial<Record<Locale, string>>;
+}
+
+const { locale, translations = {} } = Astro.props;
+const t = useTranslations(locale);
+const others = locales.filter((other) => other !== locale);
+---
+
+<nav class="lang-switcher" aria-label={t('lang.label')}>
+  {
+    others.map((other) => {
+      const href = translations[other];
+      const name = localeNames[other];
+
+      return href ? (
+        <a href={href} hreflang={other} lang={other}>
+          {name}
+        </a>
+      ) : (
+        <a
+          href={localizePath('/', other)}
+          hreflang={other}
+          lang={other}
+          data-untranslated
+          title={t('lang.notTranslated')}
+          aria-label={`${name} — ${t('lang.notTranslated')}`}
+        >
+          {name}
+        </a>
+      );
+    })
+  }
+</nav>

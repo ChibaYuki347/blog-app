@@ -1,0 +1,18 @@
+---
+import { localizePath, useTranslations } from '../i18n/utils';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const locale = 'ja' as const;
+const t = useTranslations(locale);
+---
+
+<BaseLayout
+  locale={locale}
+  title={t('notFound.title')}
+  description={t('notFound.description')}
+  noindex
+>
+  <h1>404 — {t('notFound.title')}</h1>
+  <p class="empty-state">{t('notFound.description')}</p>
+  <a class="back-link" href={localizePath('/', locale)}>← {t('notFound.backHome')}</a>
+</BaseLayout>

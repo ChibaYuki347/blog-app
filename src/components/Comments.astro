@@ -1,0 +1,58 @@
+---
+import type { Locale } from '../i18n/locales';
+import { useTranslations } from '../i18n/utils';
+import { GISCUS, isGiscusConfigured } from '../lib/site';
+
+interface Props {
+  /** Post directory name, shared by every translation of the article. */
+  translationKey: string;
+  lang: Locale;
+}
+
+const { translationKey, lang } = Astro.props;
+
+/**
+ * giscus is mapped with `specific` + `data-term={translationKey}` on purpose:
+ * the Japanese and English versions of an article then share ONE Discussions
+ * thread. `pathname` mapping would split the conversation per language.
+ *
+ * Repo/category ids are checked-in defaults (see `src/lib/site.ts`); the guard
+ * below only matters for forks that blank them out via env vars.
+ */
+const enabled = isGiscusConfigured();
+const t = useTranslations(lang);
+
+if (!enabled && import.meta.env.DEV) {
+  console.warn(
+    '[giscus] PUBLIC_GISCUS_REPO_ID / PUBLIC_GISCUS_CATEGORY_ID are empty — ' +
+      'the comments section is disabled. See README.md for setup instructions.',
+  );
+}
+---
+
+{
+  enabled && (
+    <section class="comments" aria-label={t('comments.heading')}>
+      <h2>{t('comments.heading')}</h2>
+      <script
+        is:inline
+        src="https://giscus.app/client.js"
+        data-repo={GISCUS.repo}
+        data-repo-id={GISCUS.repoId}
+        data-category={GISCUS.category}
+        data-category-id={GISCUS.categoryId}
+        data-mapping="specific"
+        data-term={translationKey}
+        data-strict="1"
+        data-reactions-enabled="1"
+        data-emit-metadata="0"
+        data-input-position="bottom"
+        data-theme="preferred_color_scheme"
+        data-lang={lang}
+        data-loading="lazy"
+        crossorigin="anonymous"
+        async
+      />
+    </section>
+  )
+}

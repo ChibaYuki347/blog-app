@@ -1,0 +1,31 @@
+---
+import type { Locale } from '../../i18n/locales';
+import { localizePath, useTranslations } from '../../i18n/utils';
+import { getTagLabel } from '../../lib/masters';
+import type { TagPageProps } from '../../lib/pages/tag';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostList from '../PostList.astro';
+
+interface Props extends TagPageProps {
+  locale: Locale;
+}
+
+const { locale, tag, posts, translations } = Astro.props;
+const t = useTranslations(locale);
+
+const label = getTagLabel(tag, locale);
+const title = `${t('tag.heading')}: ${label}`;
+const description =
+  locale === 'ja'
+    ? `「${label}」タグが付いた記事は ${posts.length} 件あります。`
+    : `${posts.length} ${t('tag.postsIn')} tagged “${label}”.`;
+---
+
+<BaseLayout locale={locale} title={title} description={description} translations={translations}>
+  <h1>{title}</h1>
+  <p class="empty-state">{description}</p>
+
+  <PostList posts={posts} locale={locale} />
+
+  <a class="back-link" href={localizePath('/', locale)}>← {t('post.backToList')}</a>
+</BaseLayout>

@@ -1,0 +1,25 @@
+---
+import type { Locale } from '../i18n/locales';
+import { localizePath, useTranslations } from '../i18n/utils';
+import LanguageSwitcher from './LanguageSwitcher.astro';
+
+interface Props {
+  locale: Locale;
+  translations?: Partial<Record<Locale, string>>;
+}
+
+const { locale, translations } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="site-header__brand" href={localizePath('/', locale)}>{t('site.title')}</a>
+
+    <nav class="site-header__nav" aria-label={t('nav.posts')}>
+      <a href={localizePath('/', locale)}>{t('nav.home')}</a>
+      <a href={localizePath('/rss.xml', locale)}>{t('nav.rss')}</a>
+      <LanguageSwitcher locale={locale} translations={translations} />
+    </nav>
+  </div>
+</header>

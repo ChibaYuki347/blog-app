@@ -1,0 +1,12 @@
+---
+import PostPage from '../../components/pages/PostPage.astro';
+import { getPostStaticPaths } from '../../lib/pages/post';
+
+export async function getStaticPaths() {
+  return getPostStaticPaths('ja');
+}
+
+const { post, translations } = Astro.props;
+---
+
+<PostPage locale="ja" post={post} translations={translations} />

@@ -1,0 +1,66 @@
+name: Deploy to GitHub Pages
+
+on:
+  # Application changes.
+  push:
+    branches: [main]
+  # Sent by ChibaYuki347/blog-content after its own validation passes.
+  repository_dispatch:
+    types: [content-updated]
+  workflow_dispatch:
+  # JST 06:00 — releases posts whose pubDate has just passed.
+  schedule:
+    - cron: '0 21 * * *'
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout blog-app
+        uses: actions/checkout@v7
+
+      # The article repository is checked out *next to* the app rather than
+      # vendored as a submodule, so publishing never adds a commit here.
+      # It is public, so no token is required.
+      - name: Checkout blog-content
+        uses: actions/checkout@v7
+        with:
+          repository: ChibaYuki347/blog-content
+          path: content
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

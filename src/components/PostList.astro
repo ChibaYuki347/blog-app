@@ -1,0 +1,28 @@
+---
+import type { Locale } from '../i18n/locales';
+import { useTranslations } from '../i18n/utils';
+import type { Post } from '../lib/posts';
+import PostCard from './PostCard.astro';
+
+interface Props {
+  posts: readonly Post[];
+  locale: Locale;
+}
+
+const { posts, locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+{
+  posts.length === 0 ? (
+    <p class="empty-state">{t('list.empty')}</p>
+  ) : (
+    <ul class="post-list">
+      {posts.map((post) => (
+        <li>
+          <PostCard post={post} locale={locale} />
+        </li>
+      ))}
+    </ul>
+  )
+}

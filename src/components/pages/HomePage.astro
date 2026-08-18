@@ -1,0 +1,40 @@
+---
+import type { Locale } from '../../i18n/locales';
+import { useTranslations } from '../../i18n/utils';
+import type { HomePageData } from '../../lib/pages/home';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostList from '../PostList.astro';
+import TagList from '../TagList.astro';
+
+interface Props extends HomePageData {
+  locale: Locale;
+}
+
+const { locale, posts, tags, translations } = Astro.props;
+const t = useTranslations(locale);
+
+const tagSlugs = tags.map((tag) => tag.slug);
+const tagCounts = Object.fromEntries(tags.map((tag) => [tag.slug, tag.count]));
+---
+
+<BaseLayout
+  locale={locale}
+  title={t('site.title')}
+  description={t('site.description')}
+  translations={translations}
+>
+  <h1>{t('site.title')}</h1>
+  <p class="empty-state">{t('site.description')}</p>
+
+  <h2 class="section-heading">{t('home.latestPosts')}</h2>
+  <PostList posts={posts} locale={locale} />
+
+  {
+    tags.length > 0 && (
+      <>
+        <h2 class="section-heading">{t('home.allTags')}</h2>
+        <TagList tags={tagSlugs} locale={locale} counts={tagCounts} label={t('home.allTags')} />
+      </>
+    )
+  }
+</BaseLayout>

@@ -1,0 +1,30 @@
+---
+import type { Locale } from '../i18n/locales';
+import { localizePath } from '../i18n/utils';
+import { getTagLabel } from '../lib/masters';
+
+interface Props {
+  tags: readonly string[];
+  locale: Locale;
+  /** Optional post counts keyed by tag slug, rendered next to the label. */
+  counts?: Record<string, number>;
+  label?: string;
+}
+
+const { tags, locale, counts, label } = Astro.props;
+---
+
+{
+  tags.length > 0 && (
+    <ul class="tag-list" aria-label={label}>
+      {tags.map((tag) => (
+        <li>
+          <a class="tag" href={localizePath(`/tags/${tag}/`, locale)} rel="tag">
+            {getTagLabel(tag, locale)}
+            {counts?.[tag] !== undefined && <span class="tag__count"> ({counts[tag]})</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}

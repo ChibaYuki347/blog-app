@@ -1,0 +1,12 @@
+---
+import TagPage from '../../components/pages/TagPage.astro';
+import { getTagStaticPaths } from '../../lib/pages/tag';
+
+export async function getStaticPaths() {
+  return getTagStaticPaths('ja');
+}
+
+const { tag, posts, translations } = Astro.props;
+---
+
+<TagPage locale="ja" tag={tag} posts={posts} translations={translations} />

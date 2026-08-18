@@ -1,0 +1,8 @@
+---
+import HomePage from '../components/pages/HomePage.astro';
+import { getHomePageData } from '../lib/pages/home';
+
+const data = await getHomePageData('ja');
+---
+
+<HomePage locale="ja" {...data} />

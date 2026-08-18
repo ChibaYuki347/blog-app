@@ -1,0 +1,125 @@
+---
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { defaultLocale, localeTags, locales, type Locale } from '../i18n/locales';
+import { useTranslations } from '../i18n/utils';
+import { ogLocales, SITE } from '../lib/site';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  /**
+   * Locale -> path, for the locales in which this page actually exists.
+   * Only these become `hreflang` alternates, so we never advertise a 404.
+   */
+  translations?: Partial<Record<Locale, string>>;
+  ogType?: 'website' | 'article';
+  ogImage?: ImageMetadata | string;
+  publishedTime?: Date;
+  modifiedTime?: Date;
+  noindex?: boolean;
+}
+
+const {
+  locale,
+  title,
+  description,
+  translations,
+  ogType = 'website',
+  ogImage,
+  publishedTime,
+  modifiedTime,
+  noindex = false,
+} = Astro.props;
+
+const t = useTranslations(locale);
+const site = Astro.site ?? new URL(SITE.url);
+const canonical = new URL(Astro.url.pathname, site);
+
+const alternates: Partial<Record<Locale, string>> = translations ?? {
+  [locale]: Astro.url.pathname,
+};
+
+const alternateLinks = locales
+  .filter((candidate): candidate is Locale => Boolean(alternates[candidate]))
+  .map((candidate) => ({
+    hreflang: candidate,
+    href: new URL(alternates[candidate]!, site).href,
+  }));
+
+// x-default points at Japanese when it exists, otherwise at the only version.
+const xDefault = alternates[defaultLocale] ?? alternates[locale] ?? Astro.url.pathname;
+
+const siteTitle = t('site.title');
+const pageTitle = title === siteTitle ? siteTitle : `${title} | ${siteTitle}`;
+
+const ogImageUrl =
+  ogImage === undefined
+    ? undefined
+    : new URL(typeof ogImage === 'string' ? ogImage : ogImage.src, site).href;
+---
+
+<!doctype html>
+<html lang={localeTags[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical.href} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    {
+      alternateLinks.map((alternate) => (
+        <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />
+      ))
+    }
+    <link rel="alternate" hreflang="x-default" href={new URL(xDefault, site).href} />
+
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${siteTitle} (${localeTags[locale]})`}
+      href={new URL(locale === defaultLocale ? '/rss.xml' : `/${locale}/rss.xml`, site).href}
+    />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={siteTitle} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical.href} />
+    <meta property="og:locale" content={ogLocales[locale]} />
+    {
+      locales
+        .filter((candidate) => candidate !== locale && alternates[candidate])
+        .map((candidate) => <meta property="og:locale:alternate" content={ogLocales[candidate]} />)
+    }
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    {
+      publishedTime && (
+        <meta property="article:published_time" content={publishedTime.toISOString()} />
+      )
+    }
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
+
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">{t('nav.skipToContent')}</a>
+    <Header locale={locale} translations={translations} />
+    <main class="layout-main" id="main">
+      <slot />
+    </main>
+    <Footer locale={locale} />
+  </body>
+</html>

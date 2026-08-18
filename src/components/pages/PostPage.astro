@@ -1,0 +1,107 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import type { Locale } from '../../i18n/locales';
+import { localizePath, useTranslations } from '../../i18n/utils';
+import { getAuthor, getAuthorBio, getAuthorName } from '../../lib/masters';
+import type { PostPageProps } from '../../lib/pages/post';
+import { getTranslationKey } from '../../lib/posts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Comments from '../Comments.astro';
+import FormattedDate from '../FormattedDate.astro';
+import TagList from '../TagList.astro';
+
+interface Props extends PostPageProps {
+  locale: Locale;
+}
+
+const { locale, post, translations } = Astro.props;
+const { Content } = await render(post);
+
+const t = useTranslations(locale);
+const translationKey = getTranslationKey(post);
+const author = getAuthor(post.data.author);
+const authorName = getAuthorName(post.data.author, locale);
+const authorBio = getAuthorBio(post.data.author, locale);
+---
+
+<BaseLayout
+  locale={locale}
+  title={post.data.title}
+  description={post.data.description}
+  translations={translations}
+  ogType="article"
+  ogImage={post.data.heroImage}
+  publishedTime={post.data.pubDate}
+  modifiedTime={post.data.updatedDate}
+>
+  <article>
+    <header class="post-header">
+      <h1>{post.data.title}</h1>
+
+      <p class="post-meta">
+        <span>
+          {t('post.publishedOn')}: <FormattedDate date={post.data.pubDate} locale={locale} />
+        </span>
+        {
+          post.data.updatedDate && (
+            <span>
+              {t('post.updatedOn')}: <FormattedDate date={post.data.updatedDate} locale={locale} />
+            </span>
+          )
+        }
+        <span>{t('post.author')}: {authorName}</span>
+        {post.data.draft && <span class="badge">{t('post.draft')}</span>}
+      </p>
+
+      <TagList tags={post.data.tags} locale={locale} label={t('post.tags')} />
+
+      {
+        post.data.heroImage && (
+          <Image src={post.data.heroImage} alt="" class="post-hero" loading="eager" />
+        )
+      }
+    </header>
+
+    <div class="post-body">
+      <Content />
+    </div>
+
+    {
+      author && (
+        <footer class="post-footer">
+          <div class="author-card">
+            {author.avatar && (
+              <img class="author-card__avatar" src={author.avatar} alt="" width="48" height="48" />
+            )}
+            <div>
+              <div class="author-card__name">
+                {author.github ? (
+                  <a href={`https://github.com/${author.github}`} rel="noopener noreferrer">
+                    {authorName}
+                  </a>
+                ) : (
+                  authorName
+                )}
+              </div>
+              {authorBio && <p class="author-card__bio">{authorBio}</p>}
+              {author.links.length > 0 && (
+                <p class="post-meta">
+                  {author.links.map((link) => (
+                    <a href={link.url} rel="noopener noreferrer">
+                      {link.label}
+                    </a>
+                  ))}
+                </p>
+              )}
+            </div>
+          </div>
+        </footer>
+      )
+    }
+  </article>
+
+  <Comments translationKey={translationKey} lang={locale} />
+
+  <a class="back-link" href={localizePath('/', locale)}>← {t('post.backToList')}</a>
+</BaseLayout>

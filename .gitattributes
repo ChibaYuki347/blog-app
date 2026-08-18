@@ -1,0 +1,16 @@
+# Normalize to LF in the repository AND in the working tree on every platform.
+# Prettier defaults to `endOfLine: "lf"`, so without `eol=lf` a Windows checkout
+# (core.autocrlf=true) would produce CRLF files and fail `npm run format:check`.
+# Matches the convention in ChibaYuki347/blog-content.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

@@ -1,0 +1,37 @@
+---
+import type { Locale } from '../i18n/locales';
+import { useTranslations } from '../i18n/utils';
+import { getAuthorName } from '../lib/masters';
+import { getPostPath, type Post } from '../lib/posts';
+import FormattedDate from './FormattedDate.astro';
+import TagList from './TagList.astro';
+
+interface Props {
+  post: Post;
+  locale: Locale;
+}
+
+const { post, locale } = Astro.props;
+const t = useTranslations(locale);
+const href = getPostPath(post);
+---
+
+<article class="post-card">
+  <h3 class="post-card__title">
+    <a href={href}>{post.data.title}</a>
+  </h3>
+
+  <p class="post-meta">
+    <FormattedDate date={post.data.pubDate} locale={locale} />
+    <span>{getAuthorName(post.data.author, locale)}</span>
+    {post.data.draft && <span class="badge">{t('post.draft')}</span>}
+  </p>
+
+  <p class="post-card__description">{post.data.description}</p>
+
+  <TagList tags={post.data.tags} locale={locale} label={t('post.tags')} />
+
+  <p class="post-meta">
+    <a href={href}>{t('post.readMore')} →</a>
+  </p>
+</article>
