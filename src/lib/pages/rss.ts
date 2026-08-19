@@ -2,7 +2,7 @@ import rss from '@astrojs/rss';
 import type { APIContext } from 'astro';
 import type { Locale } from '../../i18n/locales';
 import { localeTags } from '../../i18n/locales';
-import { useTranslations } from '../../i18n/utils';
+import { useTranslations, withBase } from '../../i18n/utils';
 import { getPostPath, getPublishedPosts } from '../posts';
 import { SITE } from '../site';
 
@@ -15,7 +15,9 @@ import { SITE } from '../site';
 export async function buildRssFeed(locale: Locale, context: APIContext): Promise<Response> {
   const t = useTranslations(locale);
   const posts = await getPublishedPosts(locale);
-  const site = context.site ?? new URL(SITE.url);
+  // Channel link points at the site root *including* `base`, so preview feeds
+  // link into /blog-app/ rather than the domain root.
+  const site = new URL(withBase('/'), context.site ?? new URL(SITE.url));
 
   return rss({
     title: t('rss.title'),
@@ -24,8 +26,9 @@ export async function buildRssFeed(locale: Locale, context: APIContext): Promise
     items: posts.slice(0, SITE.postsPerFeed).map((post) => ({
       title: post.data.title,
       description: post.data.description,
-      pubDate: post.data.pubDate,
+      // Already base-aware via localizePath.
       link: getPostPath(post),
+      pubDate: post.data.pubDate,
       categories: post.data.tags,
     })),
     customData: `<language>${localeTags[locale].toLowerCase()}</language>`,

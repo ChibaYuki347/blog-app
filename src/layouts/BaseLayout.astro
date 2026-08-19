@@ -3,8 +3,8 @@ import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { defaultLocale, localeTags, locales, type Locale } from '../i18n/locales';
-import { useTranslations } from '../i18n/utils';
-import { ogLocales, SITE } from '../lib/site';
+import { localizePath, stripBase, useTranslations, withBase } from '../i18n/utils';
+import { IS_PREVIEW, ogLocales, SITE } from '../lib/site';
 
 interface Props {
   locale: Locale;
@@ -36,10 +36,14 @@ const {
 
 const t = useTranslations(locale);
 const site = Astro.site ?? new URL(SITE.url);
-const canonical = new URL(Astro.url.pathname, site);
+
+// Normalizing through stripBase/withBase makes this correct whether or not
+// Astro.url.pathname already carries the `base` prefix.
+const currentPath = withBase(stripBase(Astro.url.pathname));
+const canonical = new URL(currentPath, site);
 
 const alternates: Partial<Record<Locale, string>> = translations ?? {
-  [locale]: Astro.url.pathname,
+  [locale]: currentPath,
 };
 
 const alternateLinks = locales
@@ -50,15 +54,21 @@ const alternateLinks = locales
   }));
 
 // x-default points at Japanese when it exists, otherwise at the only version.
-const xDefault = alternates[defaultLocale] ?? alternates[locale] ?? Astro.url.pathname;
+const xDefault = alternates[defaultLocale] ?? alternates[locale] ?? currentPath;
 
 const siteTitle = t('site.title');
 const pageTitle = title === siteTitle ? siteTitle : `${title} | ${siteTitle}`;
 
+// Imported images already carry `base` in their src; a string is a `public/`
+// path written by hand and still needs the prefix.
 const ogImageUrl =
   ogImage === undefined
     ? undefined
-    : new URL(typeof ogImage === 'string' ? ogImage : ogImage.src, site).href;
+    : new URL(typeof ogImage === 'string' ? withBase(ogImage) : ogImage.src, site).href;
+
+// Preview builds must never be indexed: the interim github.io URL would
+// otherwise duplicate every article once the custom domain goes live.
+const robotsNoindex = noindex || IS_PREVIEW;
 ---
 
 <!doctype html>
@@ -71,7 +81,7 @@ const ogImageUrl =
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical.href} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {robotsNoindex && <meta name="robots" content="noindex, nofollow" />}
 
     {
       alternateLinks.map((alternate) => (
@@ -84,10 +94,10 @@ const ogImageUrl =
       rel="alternate"
       type="application/rss+xml"
       title={`${siteTitle} (${localeTags[locale]})`}
-      href={new URL(locale === defaultLocale ? '/rss.xml' : `/${locale}/rss.xml`, site).href}
+      href={new URL(localizePath('/rss.xml', locale), site).href}
     />
-    <link rel="sitemap" href="/sitemap-index.xml" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
+    <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={siteTitle} />

@@ -4,8 +4,15 @@
 > `blog-app` / `blog-content` を実装する前に作成した設計書を、実装リポジトリにそのまま持ち込んだものです。
 > 実装との差分が生じた箇所には `実装メモ` を追記しています。
 > GitHub Actions のバージョンは **2026-08-18 時点で検証済み**の最新版に更新済みです。
+>
+> **2026-08-19 追記 — Astro のバージョン**: 設計時は Astro 5 を前提にしていましたが、
+> 実装では **Astro 7（7.2.1）** を採用しています。設計時点の情報が古く、
+> 新規プロジェクトを 2 メジャー遅れで始める理由がないため昇格しました。
+> Content Layer API（`glob()` ローダー、`generateId`、`image()` を含む Zod スキーマ）と
+> i18n ルーティングの設計は 5→7 で変更なくそのまま通用します。
+> 5→6→7 の破壊的変更への対応は末尾の「12. Astro 7 対応メモ」を参照。
 
-- **スタック**: Astro 5 + GitHub Pages（完全静的 / 無料）
+- **スタック**: Astro 7 + GitHub Pages（完全静的 / 無料）
 - **狙い**: 記事とコードのリリースサイクルを分離する。記事更新ではアプリの重い CI（lint / test / typecheck）を回さず、ビルド & デプロイだけを走らせる。
 
 ### 決定事項
@@ -158,7 +165,7 @@ ai:
 
 ### 3.1 Astro Content Collections
 
-`src/` 外のディレクトリを Astro 5 の glob ローダーで読み、`id` に locale を含める。
+`src/` 外のディレクトリを Astro の glob ローダー（Content Layer API）で読み、`id` に locale を含める。
 
 ```ts
 // src/content.config.ts
@@ -444,6 +451,26 @@ jobs:
 4. アカウント設定で **ドメイン検証**（Verified domain）を行い、他ユーザーによる乗っ取りを防ぐ
 5. `astro.config.mjs` の `site` を `https://blog.chiba-yuki.com` に設定（`base` は不要）
 
+> **実装メモ（2026-08-19）— プレビューモードを実装した**
+>
+> DNS 復旧の見通しが立たないため、暫定 URL でも実用になるよう `base` を切り替える仕組みを入れた。
+> `site` を独自ドメインのままにすると暫定 URL では CSS も内部リンクも 404 になるため。
+>
+> ```js
+> const preview = process.env.PAGES_PREVIEW === 'true';
+> const site = preview ? 'https://chibayuki347.github.io' : 'https://blog.chiba-yuki.com';
+> const base = preview ? '/blog-app' : '/';
+> ```
+>
+> - **環境変数が無ければ本番構成**（独自ドメイン + `base: '/'`）。プレビューは明示的な opt-in。
+> - プレビュー時のみ `noindex` と `robots.txt` の `Disallow: /` を出力し、`public/CNAME` を出力しない。
+>   暫定 URL がインデックスされると独自ドメイン移行後に重複コンテンツになるため。
+> - 手書きの `href` には Astro が `base` を付けないので、内部リンクは全て `localizePath()`
+>   （内部で `withBase()`）を経由させる。
+> - 上記手順 2 の CNAME は Actions デプロイでは**リポジトリ設定を自動変更しない**（実測 `cname: null`）。
+>   手順 3 の手動登録は省略できない。
+> - **DNS 復旧後は `deploy.yml` の `PAGES_PREVIEW` env を削除するだけ**で本番構成に戻る。
+
 ---
 
 ## 8. ローカル開発
@@ -507,3 +534,34 @@ npm run dev
 1. **GitHub App の作成** — `blog-content` から `blog-app` に dispatch するため。権限は `blog-app` の Contents: Write のみ。App ID を `blog-content` の **Variable** `BLOG_APP_ID` に、秘密鍵を **Secret** `BLOG_APP_PRIVATE_KEY` に登録。未設定でも CI は green のまま（dispatch がスキップされるだけ）。
 2. **giscus アプリのインストール** — https://github.com/apps/giscus を `ChibaYuki347/blog-content` にインストール。**これだけが手動**で、`data-repo-id` / `data-category-id` は API で取得済み（§5 参照）のため giscus.app での設定作業は不要。未インストールでもビルドは壊れない。
 3. **Azure DNS ゾーンの再作成** — §7 のブロッカー参照。個人 Azure アカウントで実施すること。
+
+---
+
+## 12. Astro 7 対応メモ（2026-08-19 実測）
+
+設計時は Astro 5 前提だったが、実装では **Astro 7.2.1** を採用した。
+5→6→7 の破壊的変更のうち、このプロジェクトに実際に影響したもの / しなかったものを記録する。
+
+### 対応が必要だったもの
+
+| 変更 | 導入 | 対応 |
+|---|---|---|
+| Zod 4 へ更新、`z` を `astro:content` から export するのが非推奨 | v6 | `import { z } from 'astro/zod'` に変更。スキーマ本体（`max()` / `coerce.date()` / `default()`）は無変更で通った |
+| Node 22.12.0 以上が必須 | v6 | `.nvmrc` と `engines.node` を `22.12.0` に更新 |
+
+### 影響が無いことを実測で確認したもの
+
+| 変更 | 導入 | 確認結果 |
+|---|---|---|
+| Markdown が Sätteri に置換、`@astrojs/markdown-remark` が既定で入らない | v7 | **`markdown.shikiConfig` はそのまま有効**。生成 HTML に `class="astro-code astro-code-themes github-light github-dark"`、各トークンに `--shiki-dark`、`wrap: true` 由来の `white-space: pre-wrap` が出力されることを確認。unified パイプラインへの差し戻しは不要 |
+| Rust コンパイラに置換（不正な HTML がエラーに） | v7 | ビルド成功。未閉じタグ・不正ネストなし |
+| `compressHTML` の既定が `'jsx'` に（インライン間の空白を削除） | v7 | ja/en 両方の生成 HTML を実測。`続きを読む →` / `← Back to all posts` / タグ件数の ` (1)` いずれも空白は保持されていた |
+| i18n `redirectToDefaultLocale` の既定が `false` に | v6 | 当プロジェクトは `prefixDefaultLocale: false` かつ当該オプション未指定。静的ビルドのため影響なし |
+| `glob()` ローダー / `generateId` / `image()` を含む Zod スキーマ | v5→v7 | **設計どおりのまま変更不要**。9 ページ + 両ロケール RSS + i18n sitemap の出力内容は Astro 5 時点と同一 |
+| Vite 8 + Rolldown、`src/fetch.ts` の予約、実験フラグの整理、`@astrojs/db` 削除 | v6/v7 | いずれも未使用。カスタム Vite 設定・プラグインなし |
+
+### 注意点: `import.meta.env` に独自キーを足せない
+
+Astro は `import.meta.env` を自前でインライン化するため、Vite の `define` で
+`import.meta.env.PAGES_PREVIEW` を足してもコンポーネントには届かない（実測で `undefined`）。
+プレビュー判定は `import.meta.env.BASE_URL` から導出している（§7 の実装メモ参照）。

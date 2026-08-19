@@ -1,7 +1,7 @@
 # blog-app
 
 [blog.chiba-yuki.com](https://blog.chiba-yuki.com) の **アプリケーション本体**。
-Astro 5 で静的サイトを生成し、GitHub Pages に配信する。
+Astro 7 で静的サイトを生成し、GitHub Pages に配信する。
 
 記事は入っていない。記事・画像・マスタデータは別リポジトリ
 **[ChibaYuki347/blog-content](https://github.com/ChibaYuki347/blog-content)** にあり、
@@ -48,7 +48,7 @@ Astro 5 で静的サイトを生成し、GitHub Pages に配信する。
 
 ## ローカル開発
 
-必要なもの: **Node 22 以上**（`.nvmrc` あり）と git。
+必要なもの: **Node 22.12.0 以上**（`.nvmrc` あり）と git。
 
 ```bash
 git clone https://github.com/ChibaYuki347/blog-app
@@ -73,6 +73,8 @@ npm run dev             # http://localhost:4321
 | `npm run build` | `dist/` に静的サイトを生成 |
 | `npm run preview` | ビルド結果をローカル配信 |
 | `npm run content:pull` | `blog-content` を `./content` へ取得 |
+| `npm run preview:build` | `base=/blog-app` のプレビュー構成でビルド |
+| `npm run preview:serve` | プレビュー構成でビルドしてローカル配信 |
 | `npm run typecheck` | `astro check` |
 | `npm run format` / `npm run format:check` | Prettier |
 
@@ -216,24 +218,57 @@ PUBLIC_GISCUS_CATEGORY_ID
 
 ---
 
-## 独自ドメイン設定
+## 独自ドメイン設定 / プレビュー配信
 
-### ⚠️ 現状ブロッカーと暫定 URL
+### ⚠️ 現状: プレビューモードで暫定 URL に配信中
 
 `chiba-yuki.com` は Azure DNS のネームサーバに委任済みだが**ゾーンが応答しない**（lame delegation）。
 ゾーンを作り直すまで `blog.chiba-yuki.com` は名前解決できない。詳細は [`docs/design.md`](docs/design.md) の 7 章。
 
-現在の配信先は暫定 URL **`https://chibayuki347.github.io/blog-app/`**。
-Pages は Actions デプロイ（`build_type: workflow`）で運用しており、`public/CNAME` は
-成果物として配信されるだけで**リポジトリのカスタムドメイン設定を自動では変更しない**（API 上 `cname: null`）。
-したがってカスタムドメインへのリダイレクトは起きず、暫定 URL でサイトに到達できる。
+そのため現在は**プレビューモード**で
+**`https://chibayuki347.github.io/blog-app/`** に配信している。
 
-ただし `site` が `https://blog.chiba-yuki.com` で `base` を持たないため、暫定 URL では
-CSS と内部リンクが `/_astro/…` `/posts/…` のようにドメイン直下を指す。
-**スタイルが当たらず、内部リンクは 404 になる。** これは想定どおりで、独自ドメインが有効になれば解消する。
+`site` を独自ドメインのままにすると、暫定 URL では CSS も内部リンクも `/_astro/…` `/posts/…` と
+ドメイン直下を指してしまい全て 404 になる。これを避けるため `base` を切り替える仕組みを入れてある。
 
-暫定 URL で見た目まで確認したい場合のみ、`astro.config.mjs` に `base: '/blog-app'` を
-一時的に足してビルドする（**この変更はコミットしないこと**）。
+```js
+// astro.config.mjs
+const preview = process.env.PAGES_PREVIEW === 'true';
+const site = preview ? 'https://chibayuki347.github.io' : 'https://blog.chiba-yuki.com';
+const base = preview ? '/blog-app' : '/';
+```
+
+| | 本番（既定） | プレビュー（`PAGES_PREVIEW=true`） |
+|---|---|---|
+| `site` | `https://blog.chiba-yuki.com` | `https://chibayuki347.github.io` |
+| `base` | `/` | `/blog-app` |
+| `public/CNAME` | 出力する | **出力しない**（ビルド後に削除） |
+| `robots.txt` | `Allow: /` + sitemap | **`Disallow: /`** |
+| `<meta name="robots">` | 出力しない | **`noindex, nofollow`** |
+
+**環境変数が無ければ常に本番構成**になる。プレビューは明示的に有効化したときだけ。
+
+暫定 URL を検索インデックスに載せると、独自ドメイン移行後に重複コンテンツになるため、
+プレビュー時のみ `noindex` と `Disallow: /` を出力している。
+
+ローカルでの再現:
+
+```bash
+npm run preview:build    # base=/blog-app でビルド
+npm run preview:serve    # ビルドして http://localhost:4321/blog-app/ で配信
+```
+
+#### 実装メモ: base 対応の勘所
+
+Astro は**import した資産の URL は自動で `base` を付ける**が、
+手書きの `href` には付けない。そのため内部リンクは必ず
+`localizePath()`（内部で `withBase()` を呼ぶ）を経由させること。
+生の `href="/tags/…"` を書くとプレビューで壊れる。
+
+`IS_PREVIEW`（[`src/lib/site.ts`](src/lib/site.ts)）は `PAGES_PREVIEW` を直接読まず
+**`import.meta.env.BASE_URL` から導出**している。Astro は `import.meta.env` を自前で
+インライン化するため Vite の `define` で足した独自キーがコンポーネントに届かないため。
+`base` が `/` 以外になるのはプレビュー時だけなので、この導出はズレようがない。
 
 ### DNS 復旧後の手順
 
@@ -242,10 +277,15 @@ CSS と内部リンクが `/_astro/…` `/posts/…` のようにドメイン直
    blog   CNAME   chibayuki347.github.io.
    ```
 2. Settings → Pages で **カスタムドメインに `blog.chiba-yuki.com` を設定**
-   （`public/CNAME` は既に成果物として配信されている）
 3. 証明書が発行されたら **Enforce HTTPS** を有効化
 4. アカウント設定で**ドメイン検証**（Verified domain）を行い、乗っ取りを防ぐ
-5. `astro.config.mjs` の `site` は `https://blog.chiba-yuki.com`（`base` は不要）— 設定済み
+5. **[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) の Build ステップから
+   `env: PAGES_PREVIEW: 'true'` を削除する** ← これだけで本番構成に戻る
+   （`site` が独自ドメイン、`base` が `/`、`noindex` 無し、`CNAME` 出力あり）
+
+> `public/CNAME` は Actions デプロイ（`build_type: workflow`）では
+> **リポジトリのカスタムドメイン設定を自動変更しない**（実測で `cname: null`）。
+> 手順 2 の手動設定は省略できない。
 
 ---
 
@@ -271,6 +311,10 @@ CSS と内部リンクが `/_astro/…` `/posts/…` のようにドメイン直
 `configure-pages@v6` / `upload-pages-artifact@v5` / `deploy-pages@v5`）。
 v4 系は Node 20 ベースで deprecation 警告が出るため使わない。
 
+> **注意**: Build ステップには現在 `PAGES_PREVIEW: 'true'` が設定されている。
+> DNS とカスタムドメイン設定が完了したら**この env を削除する**こと。
+> 詳細は下の「独自ドメイン設定 / プレビュー配信」を参照。
+
 ### ⚠️ 残る手動作業: GitHub App
 
 `blog-content` から `blog-app` へ `repository_dispatch` を送るには、
@@ -289,7 +333,7 @@ PAT より GitHub App を推奨する理由は、有効期限切れと個人ア�
 
 `blog-app` is the **application** half of a deliberately split blog:
 
-- **This repo** — Astro 5 site, layouts, i18n UI strings, CI/CD. Changes rarely.
+- **This repo** — Astro 7 site, layouts, i18n UI strings, CI/CD. Changes rarely.
 - **[blog-content](https://github.com/ChibaYuki347/blog-content)** — articles, images, tag/author master data. Changes often.
 
 The content repo is checked out into `./content` by a *second* `actions/checkout` at build
@@ -314,9 +358,12 @@ path (`posts/<slug>/index.<lang>.md`) so a translation pair can never disagree w
 **Comments** use giscus against `blog-content`'s Discussions with `specific` mapping keyed by
 `translationKey`, so the Japanese and English versions of an article share one thread.
 
-**Remaining manual steps**: fix the `chiba-yuki.com` DNS zone and set the custom domain in the
-Pages settings, install the [giscus app](https://github.com/apps/giscus) on `blog-content`, and
-create the GitHub App that lets `blog-content` dispatch to this repo. None of these break the
-build while outstanding. Until the domain is live the site is served at
-`https://chibayuki347.github.io/blog-app/`, where it is reachable but unstyled — `site` has no
-`base`, so asset and link paths resolve at the domain root.
+**Remaining manual steps**: fix the `chiba-yuki.com` DNS zone, set the custom domain in the Pages
+settings, then delete the `PAGES_PREVIEW` env from `deploy.yml`. Also install the
+[giscus app](https://github.com/apps/giscus) on `blog-content` and create the GitHub App that
+lets `blog-content` dispatch to this repo. None of these break the build while outstanding.
+
+Until the domain is live the site is deployed in **preview mode** at
+`https://chibayuki347.github.io/blog-app/`, where every asset and link resolves under
+`/blog-app/` and the pages carry `noindex` plus a `Disallow: /` robots file so the interim URL
+never competes with the custom domain in search results.

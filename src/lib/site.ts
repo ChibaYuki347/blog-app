@@ -1,5 +1,21 @@
 import type { Locale } from '../i18n/locales';
 
+/**
+ * True when the build targets the temporary GitHub Pages URL
+ * (https://chibayuki347.github.io/blog-app/) rather than the custom domain.
+ *
+ * Derived from Astro's `base` rather than reading `PAGES_PREVIEW` directly:
+ * Astro inlines `import.meta.env` itself, which overrides a Vite `define` for
+ * a custom key, so the env var is not visible to components. `base` is only
+ * ever non-root in preview mode (see `astro.config.mjs`), so this cannot
+ * desync — deleting `PAGES_PREVIEW` from the workflow restores `base: '/'`
+ * and this flips back to false automatically.
+ *
+ * Preview builds are excluded from search engines so the interim URL cannot
+ * compete with the custom domain for the same content once DNS is fixed.
+ */
+export const IS_PREVIEW: boolean = (import.meta.env.BASE_URL ?? '/').replace(/\/+$/, '') !== '';
+
 /** Static site metadata. Keep in sync with `astro.config.mjs` and `public/CNAME`. */
 export const SITE = {
   url: 'https://blog.chiba-yuki.com',

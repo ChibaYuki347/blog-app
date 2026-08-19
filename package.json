@@ -5,7 +5,7 @@
   "private": true,
   "description": "Astro site for blog.chiba-yuki.com. Articles are sourced from ChibaYuki347/blog-content at build time.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "astro dev",
@@ -14,15 +14,17 @@
     "preview": "astro preview",
     "astro": "astro",
     "content:pull": "node scripts/content-pull.mjs",
+    "preview:build": "node scripts/preview-build.mjs build",
+    "preview:serve": "node scripts/preview-build.mjs preview",
     "typecheck": "astro check",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@astrojs/mdx": "^4.3.14",
+    "@astrojs/mdx": "^7.0.5",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.3",
-    "astro": "^5.18.2",
+    "astro": "^7.2.1",
     "js-yaml": "^4.3.1",
     "sharp": "^0.34.5"
   },

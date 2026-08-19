@@ -50,8 +50,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # ┌──────────────────────────────────────────────────────────────────┐
+      # │ TODO: DELETE THIS `env:` BLOCK WHEN THE CUSTOM DOMAIN IS LIVE.   │
+      # │                                                                  │
+      # │ It is the ONLY thing keeping the site on the interim URL         │
+      # │ https://chibayuki347.github.io/blog-app/ instead of              │
+      # │ https://blog.chiba-yuki.com. Preview mode sets base=/blog-app    │
+      # │ and emits noindex + robots Disallow so the interim URL is not    │
+      # │ indexed.                                                         │
+      # │                                                                  │
+      # │ Removing these two lines restores the production configuration   │
+      # │ (custom domain, base=/, indexable). Nothing else needs to        │
+      # │ change. Do it once DNS resolves and Settings > Pages has the     │
+      # │ custom domain set. See README.md "独自ドメイン設定".              │
+      # └──────────────────────────────────────────────────────────────────┘
       - name: Build
         run: npm run build
+        env:
+          PAGES_PREVIEW: 'true'
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
